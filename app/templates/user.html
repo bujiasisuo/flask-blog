@@ -42,6 +42,14 @@
             <a href="{{ url_for('main.followed_by',username=user.username) }}">
                 <span class="badge">关注人数: {{ user.followed.count() - 1 }}</span>
             </a>
+            {% if user == current_user %}
+            <a href="{{ url_for('main.user_liked_comments',username=user.username) }}" class="btn btn-raised">
+                我的点赞评论
+            </a>
+            <a href="{{ url_for('main.user_favorited_comments',username=user.username) }}" class="btn btn-raised">
+                我的收藏评论
+            </a>
+            {% endif %}
         </div>
     </div>
     <div class="row">

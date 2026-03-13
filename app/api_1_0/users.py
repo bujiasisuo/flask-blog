@@ -1,7 +1,9 @@
 # -*- coding:utf-8 -*-
 from flask import jsonify, request, url_for, g
 from . import api
-from ..models import Post, User
+from ..models import Post, User, Comment
+from .decorators import permission_required
+from ..models import Permission
 
 
 # 查询所有用户
@@ -64,6 +66,48 @@ def get_followers_posts(id):
     posts = pagination.items
     return jsonify({
         'posts': [post.to_json() for post in posts],
+        'prev': prev,
+        'next': next,
+        'count': pagination.total
+    })
+
+# 查询当前用户点赞的所有评论
+@api.route('/users/<int:id>/liked_comments')
+@permission_required(Permission.COMMENT)
+def get_user_liked_comments(id):
+    user = User.query.get_or_404(id)
+    page = request.args.get('page', 1, type=int)
+    pagination = user.get_liked_comments.order_by(Comment.timestamp.desc()).paginate(page=page, per_page=10, error_out=False)
+    prev = None
+    if pagination.has_prev:
+        prev = url_for('api.get_user_liked_comments', id=id, page=page - 1, _external=True)
+    next = None
+    if pagination.has_next:
+        next = url_for('api.get_user_liked_comments', id=id, page=page + 1, _external=True)
+    comments = pagination.items
+    return jsonify({
+        'comments': [comment.to_json() for comment in comments],
+        'prev': prev,
+        'next': next,
+        'count': pagination.total
+    })
+
+# 查询当前用户收藏的所有评论
+@api.route('/users/<int:id>/favorited_comments')
+@permission_required(Permission.COMMENT)
+def get_user_favorited_comments(id):
+    user = User.query.get_or_404(id)
+    page = request.args.get('page', 1, type=int)
+    pagination = user.get_favorited_comments.order_by(Comment.timestamp.desc()).paginate(page=page, per_page=10, error_out=False)
+    prev = None
+    if pagination.has_prev:
+        prev = url_for('api.get_user_favorited_comments', id=id, page=page - 1, _external=True)
+    next = None
+    if pagination.has_next:
+        next = url_for('api.get_user_favorited_comments', id=id, page=page + 1, _external=True)
+    comments = pagination.items
+    return jsonify({
+        'comments': [comment.to_json() for comment in comments],
         'prev': prev,
         'next': next,
         'count': pagination.total

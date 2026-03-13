@@ -268,4 +268,30 @@ def after_request(response):
                    query.context))
     return response
 
+# 查看用户点赞的所有评论
+@main.route('/user/<username>/liked_comments')
+@login_required
+def user_liked_comments(username):
+    user = User.query.filter_by(username=username).first()
+    if user is None:
+        abort(404)
+    page = request.args.get('page', 1, type=int)
+    pagination = user.get_liked_comments.order_by(Comment.timestamp.desc()).paginate(
+                        page, per_page=10, error_out=False)
+    comments = pagination.items
+    return render_template('user_comments.html', user=user, comments=comments, pagination=pagination, title='点赞的评论')
+
+# 查看用户收藏的所有评论
+@main.route('/user/<username>/favorited_comments')
+@login_required
+def user_favorited_comments(username):
+    user = User.query.filter_by(username=username).first()
+    if user is None:
+        abort(404)
+    page = request.args.get('page', 1, type=int)
+    pagination = user.get_favorited_comments.order_by(Comment.timestamp.desc()).paginate(
+                        page, per_page=10, error_out=False)
+    comments = pagination.items
+    return render_template('user_comments.html', user=user, comments=comments, pagination=pagination, title='收藏的评论')
+
 
