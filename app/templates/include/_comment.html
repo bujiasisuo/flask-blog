@@ -1,6 +1,6 @@
 <div class="comments">
     {% for comment in comments %}
-        <div class="comment panel panel-default">
+        <div class="comment panel panel-default" data-comment-id="{{ comment.id }}">
             <div class="panel-heading">
                 <span class="comment-thumbail img-circle">
                     <a href="{{ url_for('main.user',username=comment.author.username)}}">
@@ -49,6 +49,161 @@
                     {% endif %}
                 {% endif %}
             </div>
+            
+            {% if current_user.is_authenticated %}
+            <div class="panel-footer comment-actions" style="padding: 5px 15px;">
+                <button class="btn btn-xs btn-default like-btn" onclick="toggleLike({{ comment.id }}, this)">
+                    <i class="glyphicon glyphicon-thumbs-up"></i>
+                    <span class="like-text">点赞</span>
+                    <span class="like-count">({{ comment.likers.count() }})</span>
+                </button>
+                <button class="btn btn-xs btn-default favorite-btn" onclick="toggleFavorite({{ comment.id }}, this)" style="margin-left: 5px;">
+                    <i class="glyphicon glyphicon-star"></i>
+                    <span class="favorite-text">收藏</span>
+                    <span class="favorite-count">({{ comment.favoriters.count() }})</span>
+                </button>
+            </div>
+            {% endif %}
         </div>
     {% endfor %}
 </div>
+
+{% if current_user.is_authenticated %}
+<script>
+// 页面加载时初始化所有评论的点赞和收藏状态
+document.addEventListener('DOMContentLoaded', function() {
+    const comments = document.querySelectorAll('.comment[data-comment-id]');
+    comments.forEach(function(comment) {
+        const commentId = comment.getAttribute('data-comment-id');
+        checkLikeStatus(commentId);
+        checkFavoriteStatus(commentId);
+    });
+});
+
+// 检查点赞状态
+function checkLikeStatus(commentId) {
+    fetch(`/api/v1_0/comments/${commentId}/like/status`, {
+        method: 'GET',
+        headers: {
+            'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())
+    .then(data => {
+        const comment = document.querySelector(`.comment[data-comment-id="${commentId}"]`);
+        const likeBtn = comment.querySelector('.like-btn');
+        const likeText = likeBtn.querySelector('.like-text');
+        
+        if (data.is_liking) {
+            likeBtn.classList.remove('btn-default');
+            likeBtn.classList.add('btn-primary');
+            likeText.textContent = '已点赞';
+        }
+    })
+    .catch(error => console.error('Error checking like status:', error));
+}
+
+// 检查收藏状态
+function checkFavoriteStatus(commentId) {
+    fetch(`/api/v1_0/comments/${commentId}/favorite/status`, {
+        method: 'GET',
+        headers: {
+            'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())
+    .then(data => {
+        const comment = document.querySelector(`.comment[data-comment-id="${commentId}"]`);
+        const favoriteBtn = comment.querySelector('.favorite-btn');
+        const favoriteText = favoriteBtn.querySelector('.favorite-text');
+        
+        if (data.is_favoriting) {
+            favoriteBtn.classList.remove('btn-default');
+            favoriteBtn.classList.add('btn-warning');
+            favoriteText.textContent = '已收藏';
+        }
+    })
+    .catch(error => console.error('Error checking favorite status:', error));
+}
+
+// 切换点赞状态
+function toggleLike(commentId, btn) {
+    const likeText = btn.querySelector('.like-text');
+    const likeCount = btn.querySelector('.like-count');
+    const isLiking = btn.classList.contains('btn-primary');
+    
+    const method = isLiking ? 'DELETE' : 'POST';
+    
+    fetch(`/api/v1_0/comments/${commentId}/like`, {
+        method: method,
+        headers: {
+            'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (isLiking) {
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-default');
+            likeText.textContent = '点赞';
+        } else {
+            btn.classList.remove('btn-default');
+            btn.classList.add('btn-primary');
+            likeText.textContent = '已点赞';
+        }
+        likeCount.textContent = '(' + data.like_count + ')';
+    })
+    .catch(error => {
+        console.error('Error toggling like:', error);
+        alert('操作失败，请稍后重试');
+    });
+}
+
+// 切换收藏状态
+function toggleFavorite(commentId, btn) {
+    const favoriteText = btn.querySelector('.favorite-text');
+    const favoriteCount = btn.querySelector('.favorite-count');
+    const isFavoriting = btn.classList.contains('btn-warning');
+    
+    const method = isFavoriting ? 'DELETE' : 'POST';
+    
+    fetch(`/api/v1_0/comments/${commentId}/favorite`, {
+        method: method,
+        headers: {
+            'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (isFavoriting) {
+            btn.classList.remove('btn-warning');
+            btn.classList.add('btn-default');
+            favoriteText.textContent = '收藏';
+        } else {
+            btn.classList.remove('btn-default');
+            btn.classList.add('btn-warning');
+            favoriteText.textContent = '已收藏';
+        }
+        favoriteCount.textContent = '(' + data.favorite_count + ')';
+    })
+    .catch(error => {
+        console.error('Error toggling favorite:', error);
+        alert('操作失败，请稍后重试');
+    });
+}
+</script>
+{% endif %}

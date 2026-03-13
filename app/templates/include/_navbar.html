@@ -18,7 +18,16 @@
                     <a href="{{ url_for('main.blog') }}" >写博客</a>
                 </li>
                 {% if current_user.is_authenticated %}
-                    <li><a href="{{ url_for('main.user',username=current_user.username) }}">个人资料</a></li>
+                    <li class="dropdown">
+                        <a href="javascript:void(0)" class="dropdown-toggle" data-toggle="dropdown">
+                            个人中心 <b class="caret"></b>
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a href="{{ url_for('main.user',username=current_user.username) }}">个人资料</a></li>
+                            <li><a href="{{ url_for('main.user_liked_comments',username=current_user.username) }}">点赞的评论</a></li>
+                            <li><a href="{{ url_for('main.user_favorite_comments',username=current_user.username) }}">收藏的评论</a></li>
+                        </ul>
+                    </li>
                 {% endif %}
             </ul>
             <ul class="nav navbar-nav navbar-right">

@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}点赞的评论{% endblock %}
+{% block content %}
+{{ super() }}
+<div class="container">
+    <div class="row">
+        <div class="col-md-12 col-xs-12 well">
+            <h3>{{ user.username }}点赞的评论</h3>
+            <div id="liked-comments-list">
+                <!-- 评论列表将通过JavaScript动态加载 -->
+            </div>
+            <div id="pagination" class="text-center" style="margin-top: 20px;">
+                <!-- 分页按钮将通过JavaScript动态加载 -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 当前页码
+let currentPage = 1;
+let totalPages = 1;
+
+// 加载点赞的评论列表
+function loadLikedComments(page = 1) {
+    const userId = {{ user.id }};
+    
+    fetch(`/api/v1_0/users/${userId}/liked-comments?page=${page}&per_page=10`, {
+        method: 'GET',
+        headers: {
+            'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        renderComments(data.comments);
+        renderPagination(data.count, page);
+        currentPage = page;
+    })
+    .catch(error => {
+        console.error('Error loading liked comments:', error);
+        document.getElementById('liked-comments-list').innerHTML = 
+            '<p class="text-center text-muted">加载失败，请稍后重试</p>';
+    });
+}
+
+// 渲染评论列表
+function renderComments(comments) {
+    const container = document.getElementById('liked-comments-list');
+    
+    if (comments.length === 0) {
+        container.innerHTML = '<p class="text-center text-muted">暂无点赞的评论</p>';
+        return;
+    }
+    
+    let html = '';
+    comments.forEach(comment => {
+        const date = new Date(comment.timestamp).toLocaleString('zh-CN');
+        html += `
+            <div class="panel panel-default comment-item" data-comment-id="${comment.id}">
+                <div class="panel-body">
+                    <div class="comment-content">
+                        ${comment.body_html || comment.body}
+                    </div>
+                    <div class="comment-meta text-muted" style="margin-top: 10px; font-size: 12px;">
+                        <span>点赞时间: ${date}</span>
+                        <span style="margin-left: 15px;">
+                            <i class="glyphicon glyphicon-thumbs-up"></i> ${comment.like_count}
+                        </span>
+                        <span style="margin-left: 10px;">
+                            <i class="glyphicon glyphicon-star"></i> ${comment.favorite_count}
+                        </span>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <button class="btn btn-sm btn-danger unlike-btn" onclick="unlikeComment(${comment.id})">
+                        <i class="glyphicon glyphicon-thumbs-down"></i> 取消点赞
+                    </button>
+                    <a href="${comment.url.replace('/api/v1_0', '')}" class="btn btn-sm btn-default">
+                        <i class="glyphicon glyphicon-eye-open"></i> 查看详情
+                    </a>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+// 渲染分页
+function renderPagination(totalCount, currentPage) {
+    const container = document.getElementById('pagination');
+    totalPages = Math.ceil(totalCount / 10);
+    
+    if (totalPages <= 1) {
+        container.innerHTML = '';
+        return;
+    }
+    
+    let html = '<nav><ul class="pagination">';
+    
+    // 上一页
+    html += `
+        <li class="${currentPage === 1 ? 'disabled' : ''}">
+            <a href="javascript:void(0)" onclick="${currentPage > 1 ? 'loadLikedComments(' + (currentPage - 1) + ')' : ''}">&laquo;</a>
+        </li>
+    `;
+    
+    // 页码
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            html += `
+                <li class="${i === currentPage ? 'active' : ''}">
+                    <a href="javascript:void(0)" onclick="loadLikedComments(${i})">${i}</a>
+                </li>
+            `;
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            html += '<li><span>...</span></li>';
+        }
+    }
+    
+    // 下一页
+    html += `
+        <li class="${currentPage === totalPages ? 'disabled' : ''}">
+            <a href="javascript:void(0)" onclick="${currentPage < totalPages ? 'loadLikedComments(' + (currentPage + 1) + ')' : ''}">&raquo;</a>
+        </li>
+    `;
+    
+    html += '</ul></nav>';
+    container.innerHTML = html;
+}
+
+// 取消点赞
+function unlikeComment(commentId) {
+    fetch(`/api/v1_0/comments/${commentId}/like`, {
+        method: 'DELETE',
+        headers: {
+            'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        // 重新加载列表
+        loadLikedComments(currentPage);
+    })
+    .catch(error => {
+        console.error('Error unliking comment:', error);
+        alert('取消点赞失败，请稍后重试');
+    });
+}
+
+// 页面加载时初始化
+document.addEventListener('DOMContentLoaded', function() {
+    loadLikedComments(1);
+});
+</script>
+{% endblock %}
