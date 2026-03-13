@@ -6,7 +6,7 @@ from ..models import Permission, User, Role, Post, Comment
 from . import main
 from .forms import EditProfileForm, EditProfileAdministratorForm, PostForm, CommentForm
 from .. import db
-from flask_sqlalchemy import get_debug_queries
+from flask_sqlalchemy.record_queries import get_recorded_queries
 
 
 @main.route('/', methods=['GET','POST'])
@@ -144,6 +144,26 @@ def followed_by(username):
     return render_template('followers.html', title=u'的关注',user=u, pagination=pagination, follows=follows)
 
 
+# 用户点赞的评论列表页面
+@main.route('/user/<username>/liked-comments')
+@login_required
+def user_liked_comments(username):
+    user = User.query.filter_by(username=username).first()
+    if user is None:
+        abort(404)
+    return render_template('liked_comments.html', user=user)
+
+
+# 用户收藏的评论列表页面
+@main.route('/user/<username>/favorite-comments')
+@login_required
+def user_favorite_comments(username):
+    user = User.query.filter_by(username=username).first()
+    if user is None:
+        abort(404)
+    return render_template('favorite_comments.html', user=user)
+
+
 # 普通用户级别的编辑
 @main.route('/edit-profile',methods=['GET','POST'])
 @login_required
@@ -260,7 +280,7 @@ def server_shutdown():
 
 @main.after_app_request
 def after_request(response):
-    for query in get_debug_queries():
+    for query in get_recorded_queries():
         if query.duration >= current_app.config['FLASKY_SLOW_DB_QUERY_TIME']:
             current_app.logger.warning(
                 'Slow query: %s\nParameters: %s\nDuration: %fs\nContext: %s\n'
