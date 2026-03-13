@@ -2,7 +2,7 @@
 from flask import render_template, flash, abort, redirect, url_for, request, current_app, make_response
 from flask_login import login_required, current_user
 from ..decorators import admin_required, permission_required
-from ..models import Permission, User, Role, Post, Comment
+from ..models import Permission, User, Role, Post, Comment, CommentLike, CommentFavorite
 from . import main
 from .forms import EditProfileForm, EditProfileAdministratorForm, PostForm, CommentForm
 from .. import db
@@ -244,28 +244,22 @@ def moderate_enable(id):
     db.session.commit()
     return redirect(url_for('main.moderate', page=request.args.get('page', 1, type=int)))
 
-@main.app_context_processor
-def inject_permissions():
-    return dict(Permission=Permission)
+# 显示用户点赞的评论
+@main.route('/liked-comments')
+@login_required
+def liked_comments():
+    page = request.args.get('page', 1, type=int)
+    pagination = current_user.liked_comments.order_by(CommentLike.timestamp.desc()).paginate(
+        page=page, per_page=10, error_out=False)
+    comments = [item.comment for item in pagination.items]
+    return render_template('liked_comments.html', comments=comments, pagination=pagination)
 
-@main.route('/shutdown')
-def server_shutdown():
-    if not current_app.testing:
-        abort(404)
-    shutdown = request.environ.get('werkzeug.server,shutdown')
-    if not shutdown:
-        abort(500)
-    shutdown()
-    return '-----Shutting down------'
-
-@main.after_app_request
-def after_request(response):
-    for query in get_debug_queries():
-        if query.duration >= current_app.config['FLASKY_SLOW_DB_QUERY_TIME']:
-            current_app.logger.warning(
-                'Slow query: %s\nParameters: %s\nDuration: %fs\nContext: %s\n'
-                % (query.statement, query.parameters, query.duration,
-                   query.context))
-    return response
-
-
+# 显示用户收藏的评论
+@main.route('/favorited-comments')
+@login_required
+def favorited_comments():
+    page = request.args.get('page', 1, type=int)
+    pagination = current_user.favorited_comments.order_by(CommentFavorite.timestamp.desc()).paginate(
+        page=page, per_page=10, error_out=False)
+    comments = [item.comment for item in pagination.items]
+    return render_template('favorited_comments.html', comments=comments, pagination=pagination)

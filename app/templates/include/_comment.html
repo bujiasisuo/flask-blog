@@ -34,6 +34,22 @@
                         {% endif %}
                     {% endif %}
                 </div>
+                
+                {% if current_user.is_authenticated %}
+                <div class="comment-actions" style="margin-top: 10px;">
+                    <button class="btn btn-xs btn-default like-btn {% if current_user.has_liked_comment(comment) %}btn-primary{% endif %}" 
+                            data-comment-id="{{ comment.id }}">
+                        <span class="glyphicon glyphicon-thumbs-up"></span>
+                        <span class="like-count">{{ comment.likes.count() }}</span>
+                    </button>
+                    <button class="btn btn-xs btn-default favorite-btn {% if current_user.has_favorited_comment(comment) %}btn-warning{% endif %}" 
+                            data-comment-id="{{ comment.id }}">
+                        <span class="glyphicon glyphicon-star"></span>
+                        <span class="favorite-count">{{ comment.favorites.count() }}</span>
+                    </button>
+                </div>
+                {% endif %}
+                
                 {% if moderate %}       <!--moderate设为True,而普通用户发表评论是没有moderate这个变量的-->
                     <br>
                     {% if comment.disabled %}
@@ -52,3 +68,47 @@
         </div>
     {% endfor %}
 </div>
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    $('.like-btn').click(function() {
+        var btn = $(this);
+        var commentId = btn.data('comment-id');
+        var isLiked = btn.hasClass('btn-primary');
+        var url = isLiked ? '/api/v1_0/comments/' + commentId + '/unlike' 
+                          : '/api/v1_0/comments/' + commentId + '/like';
+        
+        $.ajax({
+            url: url,
+            type: 'POST',
+            success: function(response) {
+                if (response.success) {
+                    btn.toggleClass('btn-primary');
+                    btn.find('.like-count').text(response.like_count);
+                }
+            }
+        });
+    });
+    
+    $('.favorite-btn').click(function() {
+        var btn = $(this);
+        var commentId = btn.data('comment-id');
+        var isFavorited = btn.hasClass('btn-warning');
+        var url = isFavorited ? '/api/v1_0/comments/' + commentId + '/unfavorite' 
+                              : '/api/v1_0/comments/' + commentId + '/favorite';
+        
+        $.ajax({
+            url: url,
+            type: 'POST',
+            success: function(response) {
+                if (response.success) {
+                    btn.toggleClass('btn-warning');
+                    btn.find('.favorite-count').text(response.favorite_count);
+                }
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
