@@ -49,6 +49,18 @@ class Follow(db.Model):
     followed_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)     # 代表被关注者,与relationship的followed对应
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
 
+class CommentLike(db.Model):
+    __tablename__ = 'comment_likes'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)
+    comment_id = db.Column(db.Integer, db.ForeignKey('comments.id'), primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+
+class CommentFavorite(db.Model):
+    __tablename__ = 'comment_favorites'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)
+    comment_id = db.Column(db.Integer, db.ForeignKey('comments.id'), primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+
 
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
@@ -75,6 +87,14 @@ class User(UserMixin, db.Model):
                                 lazy='dynamic',
                                 cascade='all, delete-orphan')
     comments = db.relationship('Comment', backref='author', lazy='dynamic')
+    liked_comments = db.relationship('CommentLike', foreign_keys=[CommentLike.user_id],
+                                    backref=db.backref('user', lazy='joined'),
+                                    lazy='dynamic',
+                                    cascade='all, delete-orphan')
+    favorited_comments = db.relationship('CommentFavorite', foreign_keys=[CommentFavorite.user_id],
+                                       backref=db.backref('user', lazy='joined'),
+                                       lazy='dynamic',
+                                       cascade='all, delete-orphan')
 
     def to_json(self):
         user_json = {
@@ -113,10 +133,50 @@ class User(UserMixin, db.Model):
     def is_followed_by(self, user):                  # 是否被user关注
         return self.followers.filter_by(follower_id=user.id).first() is not None
 
+    def like_comment(self, comment):                  # 点赞评论
+        if not self.has_liked_comment(comment):
+            like = CommentLike(user=self, comment=comment)
+            db.session.add(like)
+            db.session.commit()
+
+    def unlike_comment(self, comment):                # 取消点赞评论
+        like = self.liked_comments.filter_by(comment_id=comment.id).first()
+        if like is not None:
+            db.session.delete(like)
+            db.session.commit()
+
+    def has_liked_comment(self, comment):            # 是否点赞过该评论
+        return self.liked_comments.filter_by(comment_id=comment.id).first() is not None
+
+    def favorite_comment(self, comment):              # 收藏评论
+        if not self.has_favorited_comment(comment):
+            favorite = CommentFavorite(user=self, comment=comment)
+            db.session.add(favorite)
+            db.session.commit()
+
+    def unfavorite_comment(self, comment):            # 取消收藏评论
+        favorite = self.favorited_comments.filter_by(comment_id=comment.id).first()
+        if favorite is not None:
+            db.session.delete(favorite)
+            db.session.commit()
+
+    def has_favorited_comment(self, comment):        # 是否收藏过该评论
+        return self.favorited_comments.filter_by(comment_id=comment.id).first() is not None
+
     @property
     def followed_posts(self):                       # 列出该用户关注的所有文章
         return Post.query.join(Follow, Follow.followed_id == Post.author_id)\
                     .filter(Follow.follower_id == self.id)
+
+    @property
+    def get_liked_comments(self):                   # 列出该用户点赞的所有评论
+        return Comment.query.join(CommentLike, CommentLike.comment_id == Comment.id)\
+                    .filter(CommentLike.user_id == self.id)
+
+    @property
+    def get_favorited_comments(self):               # 列出该用户收藏的所有评论
+        return Comment.query.join(CommentFavorite, CommentFavorite.comment_id == Comment.id)\
+                    .filter(CommentFavorite.user_id == self.id)
 
 
     def can(self, permissions):          # 检查用户的权限
@@ -224,6 +284,14 @@ class Comment(db.Model):
     disabled = db.Column(db.Boolean)
     post_id = db.Column(db.Integer, db.ForeignKey('posts.id'))
     author_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    likes = db.relationship('CommentLike', foreign_keys=[CommentLike.comment_id],
+                          backref=db.backref('comment', lazy='joined'),
+                          lazy='dynamic',
+                          cascade='all, delete-orphan')
+    favorites = db.relationship('CommentFavorite', foreign_keys=[CommentFavorite.comment_id],
+                             backref=db.backref('comment', lazy='joined'),
+                             lazy='dynamic',
+                             cascade='all, delete-orphan')
 
     @staticmethod  # 这个为静态方法是因为客户端不能指定评论所属博客和作者，只有服务器可以指定为当前用户
     def from_json(json_body):
