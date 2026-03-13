@@ -2,7 +2,7 @@
 from flask import render_template, flash, abort, redirect, url_for, request, current_app, make_response
 from flask_login import login_required, current_user
 from ..decorators import admin_required, permission_required
-from ..models import Permission, User, Role, Post, Comment
+from ..models import Permission, User, Role, Post, Comment, CommentLike, CommentFavorite
 from . import main
 from .forms import EditProfileForm, EditProfileAdministratorForm, PostForm, CommentForm
 from .. import db
@@ -243,6 +243,60 @@ def moderate_enable(id):
     db.session.add(comment)
     db.session.commit()
     return redirect(url_for('main.moderate', page=request.args.get('page', 1, type=int)))
+
+
+# ==================== 评论点赞和收藏页面路由 ====================
+
+# 当前用户点赞的评论列表
+@main.route('/my-liked-comments')
+@login_required
+def my_liked_comments():
+    page = request.args.get('page', 1, type=int)
+    pagination = current_user.liked_comments.order_by(CommentLike.timestamp.desc()).paginate(
+        page=page, per_page=10, error_out=False)
+    return render_template('liked_comments.html',
+                           user=current_user,
+                           comments=pagination.items,
+                           pagination=pagination)
+
+
+# 当前用户收藏的评论列表
+@main.route('/my-favorite-comments')
+@login_required
+def my_favorite_comments():
+    page = request.args.get('page', 1, type=int)
+    pagination = current_user.favorite_comments.order_by(CommentFavorite.timestamp.desc()).paginate(
+        page=page, per_page=10, error_out=False)
+    return render_template('favorite_comments.html',
+                           user=current_user,
+                           comments=pagination.items,
+                           pagination=pagination)
+
+
+# 指定用户点赞的评论列表
+@main.route('/user/<username>/liked-comments')
+def liked_comments(username):
+    user = User.query.filter_by(username=username).first_or_404()
+    page = request.args.get('page', 1, type=int)
+    pagination = user.liked_comments.order_by(CommentLike.timestamp.desc()).paginate(
+        page=page, per_page=10, error_out=False)
+    return render_template('liked_comments.html',
+                           user=user,
+                           comments=pagination.items,
+                           pagination=pagination)
+
+
+# 指定用户收藏的评论列表
+@main.route('/user/<username>/favorite-comments')
+def favorite_comments(username):
+    user = User.query.filter_by(username=username).first_or_404()
+    page = request.args.get('page', 1, type=int)
+    pagination = user.favorite_comments.order_by(CommentFavorite.timestamp.desc()).paginate(
+        page=page, per_page=10, error_out=False)
+    return render_template('favorite_comments.html',
+                           user=user,
+                           comments=pagination.items,
+                           pagination=pagination)
 
 @main.app_context_processor
 def inject_permissions():
