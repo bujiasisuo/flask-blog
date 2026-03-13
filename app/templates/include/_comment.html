@@ -1,6 +1,6 @@
 <div class="comments">
     {% for comment in comments %}
-        <div class="comment panel panel-default">
+        <div class="comment panel panel-default" data-comment-id="{{ comment.id }}">
             <div class="panel-heading">
                 <span class="comment-thumbail img-circle">
                     <a href="{{ url_for('main.user',username=comment.author.username)}}">
@@ -34,6 +34,37 @@
                         {% endif %}
                     {% endif %}
                 </div>
+
+                <!-- 点赞和收藏按钮 -->
+                {% if current_user.is_authenticated %}
+                <div class="comment-actions" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee;">
+                    <button class="btn btn-sm btn-like {% if current_user.is_liking_comment(comment) %}btn-primary{% else %}btn-default{% endif %}"
+                            data-comment-id="{{ comment.id }}"
+                            data-liked="{{ 'true' if current_user.is_liking_comment(comment) else 'false' }}">
+                        <span class="glyphicon glyphicon-thumbs-up"></span>
+                        <span class="like-text">{{ '已点赞' if current_user.is_liking_comment(comment) else '点赞' }}</span>
+                        <span class="like-count">({{ comment.likers.count() }})</span>
+                    </button>
+
+                    <button class="btn btn-sm btn-favorite {% if current_user.is_favoriting_comment(comment) %}btn-warning{% else %}btn-default{% endif %}"
+                            data-comment-id="{{ comment.id }}"
+                            data-favorited="{{ 'true' if current_user.is_favoriting_comment(comment) else 'false' }}">
+                        <span class="glyphicon glyphicon-star"></span>
+                        <span class="favorite-text">{{ '已收藏' if current_user.is_favoriting_comment(comment) else '收藏' }}</span>
+                        <span class="favorite-count">({{ comment.favoriters.count() }})</span>
+                    </button>
+                </div>
+                {% else %}
+                <div class="comment-actions" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee;">
+                    <span class="text-muted">
+                        <span class="glyphicon glyphicon-thumbs-up"></span> {{ comment.likers.count() }} 点赞
+                    </span>
+                    <span class="text-muted" style="margin-left: 15px;">
+                        <span class="glyphicon glyphicon-star"></span> {{ comment.favoriters.count() }} 收藏
+                    </span>
+                </div>
+                {% endif %}
+
                 {% if moderate %}       <!--moderate设为True,而普通用户发表评论是没有moderate这个变量的-->
                     <br>
                     {% if comment.disabled %}
@@ -52,3 +83,88 @@
         </div>
     {% endfor %}
 </div>
+
+<!-- 评论点赞和收藏的JavaScript -->
+{% if current_user.is_authenticated %}
+<script>
+$(document).ready(function() {
+    // 点赞功能
+    $('.btn-like').click(function() {
+        var $btn = $(this);
+        var commentId = $btn.data('comment-id');
+        var isLiked = $btn.data('liked') === 'true' || $btn.data('liked') === true;
+
+        var url = '/api/v1.0/comments/' + commentId + '/like';
+        var method = isLiked ? 'DELETE' : 'POST';
+
+        $.ajax({
+            url: url,
+            type: method,
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            },
+            success: function(response) {
+                var newLiked = !isLiked;
+                $btn.data('liked', newLiked);
+
+                if (newLiked) {
+                    $btn.removeClass('btn-default').addClass('btn-primary');
+                    $btn.find('.like-text').text('已点赞');
+                } else {
+                    $btn.removeClass('btn-primary').addClass('btn-default');
+                    $btn.find('.like-text').text('点赞');
+                }
+                $btn.find('.like-count').text('(' + response.like_count + ')');
+            },
+            error: function(xhr) {
+                if (xhr.status === 401) {
+                    alert('请先登录');
+                } else {
+                    alert('操作失败，请重试');
+                }
+            }
+        });
+    });
+
+    // 收藏功能
+    $('.btn-favorite').click(function() {
+        var $btn = $(this);
+        var commentId = $btn.data('comment-id');
+        var isFavorited = $btn.data('favorited') === 'true' || $btn.data('favorited') === true;
+
+        var url = '/api/v1.0/comments/' + commentId + '/favorite';
+        var method = isFavorited ? 'DELETE' : 'POST';
+
+        $.ajax({
+            url: url,
+            type: method,
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            },
+            success: function(response) {
+                var newFavorited = !isFavorited;
+                $btn.data('favorited', newFavorited);
+
+                if (newFavorited) {
+                    $btn.removeClass('btn-default').addClass('btn-warning');
+                    $btn.find('.favorite-text').text('已收藏');
+                } else {
+                    $btn.removeClass('btn-warning').addClass('btn-default');
+                    $btn.find('.favorite-text').text('收藏');
+                }
+                $btn.find('.favorite-count').text('(' + response.favorite_count + ')');
+            },
+            error: function(xhr) {
+                if (xhr.status === 401) {
+                    alert('请先登录');
+                } else {
+                    alert('操作失败，请重试');
+                }
+            }
+        });
+    });
+});
+</script>
+{% endif %}
