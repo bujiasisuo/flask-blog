@@ -213,6 +213,32 @@ class User(UserMixin, db.Model):
             return None
         return User.query.get(data['id'])
 
+    def like_comment(self, comment):
+        if not self.has_liked_comment(comment):
+            like = CommentLike(user=self, comment=comment)
+            db.session.add(like)
+
+    def unlike_comment(self, comment):
+        like = CommentLike.query.filter_by(user_id=self.id, comment_id=comment.id).first()
+        if like:
+            db.session.delete(like)
+
+    def has_liked_comment(self, comment):
+        return CommentLike.query.filter_by(user_id=self.id, comment_id=comment.id).first() is not None
+
+    def favorite_comment(self, comment):
+        if not self.has_favorited_comment(comment):
+            favorite = CommentFavorite(user=self, comment=comment)
+            db.session.add(favorite)
+
+    def unfavorite_comment(self, comment):
+        favorite = CommentFavorite.query.filter_by(user_id=self.id, comment_id=comment.id).first()
+        if favorite:
+            db.session.delete(favorite)
+
+    def has_favorited_comment(self, comment):
+        return CommentFavorite.query.filter_by(user_id=self.id, comment_id=comment.id).first() is not None
+
 
 
 class Comment(db.Model):
@@ -237,7 +263,9 @@ class Comment(db.Model):
             'url': url_for('api.get_comment', id=self.id, _external=True),
             'body': self.body,
             'body_html': self.body_html,
-            'timestamp': self.timestamp
+            'timestamp': self.timestamp,
+            'like_count': self.likes.count(),
+            'favorite_count': self.favorites.count()
         }
         return comment_json
 
@@ -247,6 +275,26 @@ class Comment(db.Model):
                       'em', 'strong']
         target.body_html = bleach.linkify(bleach.clean(markdown(value, output_format='html'),
                                                        tags=allow_tags, strip=True))
+
+
+class CommentLike(db.Model):
+    __tablename__ = 'comment_likes'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)
+    comment_id = db.Column(db.Integer, db.ForeignKey('comments.id'), primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    user = db.relationship('User', backref=db.backref('liked_comments', lazy='dynamic'))
+    comment = db.relationship('Comment', backref=db.backref('likes', lazy='dynamic'))
+
+
+class CommentFavorite(db.Model):
+    __tablename__ = 'comment_favorites'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)
+    comment_id = db.Column(db.Integer, db.ForeignKey('comments.id'), primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    user = db.relationship('User', backref=db.backref('favorited_comments', lazy='dynamic'))
+    comment = db.relationship('Comment', backref=db.backref('favorites', lazy='dynamic'))
 
 class AnonymousUser(AnonymousUserMixin):   # 匿名用户
     def can(self, permissions):

@@ -61,3 +61,51 @@ def new_comment(id):
     db.session.add(comment)
     db.session.commit()
     return jsonify(comment.to_json()), 201, {'Location': url_for('api.get_comment', id=comment.id, _external=True)}
+
+# 点赞评论
+@api.route('/comments/<int:id>/like', methods=['POST'])
+@permission_required(Permission.COMMENT)
+def like_comment(id):
+    comment = Comment.query.get_or_404(id)
+    g.current_user.like_comment(comment)
+    db.session.commit()
+    return jsonify({
+        'success': True,
+        'like_count': comment.likes.count()
+    })
+
+# 取消点赞
+@api.route('/comments/<int:id>/unlike', methods=['POST'])
+@permission_required(Permission.COMMENT)
+def unlike_comment(id):
+    comment = Comment.query.get_or_404(id)
+    g.current_user.unlike_comment(comment)
+    db.session.commit()
+    return jsonify({
+        'success': True,
+        'like_count': comment.likes.count()
+    })
+
+# 收藏评论
+@api.route('/comments/<int:id>/favorite', methods=['POST'])
+@permission_required(Permission.COMMENT)
+def favorite_comment(id):
+    comment = Comment.query.get_or_404(id)
+    g.current_user.favorite_comment(comment)
+    db.session.commit()
+    return jsonify({
+        'success': True,
+        'favorite_count': comment.favorites.count()
+    })
+
+# 取消收藏
+@api.route('/comments/<int:id>/unfavorite', methods=['POST'])
+@permission_required(Permission.COMMENT)
+def unfavorite_comment(id):
+    comment = Comment.query.get_or_404(id)
+    g.current_user.unfavorite_comment(comment)
+    db.session.commit()
+    return jsonify({
+        'success': True,
+        'favorite_count': comment.favorites.count()
+    })
